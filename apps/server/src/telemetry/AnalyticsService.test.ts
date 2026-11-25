@@ -260,6 +260,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       }),
   );
 
+  it.effect("sends nothing unless the environment opts in", () =>
+    Effect.gen(function* () {
+      const withEnv = (telemetryEnv: Parameters<typeof analyticsLayerWith>[2]) =>
+        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, telemetryEnv).pipe(
+          Effect.provideService(HostProcess.Environment, {}),
+        );
+      assert.deepEqual(yield* withEnv({}), []);
+      assert.equal((yield* withEnv({ T3CODE_TELEMETRY_ENABLED: true })).length, 1);
+    }),
+  );
+
   it.effect("shutdown stops waiting for a telemetry endpoint that never answers", () =>
     Effect.gen(function* () {
       const scope = yield* Scope.make();
