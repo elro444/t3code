@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  addClaudeLedgerUsage,
   claudeLedgerDelta,
   claudeModelLedger,
   normalizeClaudeTurnTokenUsage,
@@ -220,6 +221,40 @@ describe("billable native turn usage", () => {
     expect(claudeLedgerDelta(ledger(25), ledger(10))).toBeUndefined();
     expect(claudeLedgerDelta(undefined, ledger(10))).toBeUndefined();
     expect(claudeModelLedger({})).toBeUndefined();
+  });
+
+  it("differences Claude's cumulative per-model cost into turn cost", () => {
+    const ledger = (sonnetCost: number, haikuCost?: number) =>
+      claudeModelLedger({
+        "claude-sonnet-4-6": { inputTokens: 100, outputTokens: 10, costUSD: sonnetCost },
+        "claude-haiku-4-5": {
+          inputTokens: 10,
+          outputTokens: 1,
+          ...(haikuCost === undefined ? {} : { costUSD: haikuCost }),
+        },
+      });
+    expect(claudeLedgerDelta(new Map(), ledger(0.5, 0.01))?.costUsd).toBeCloseTo(0.51);
+    expect(claudeLedgerDelta(ledger(0.5, 0.01), ledger(0.75, 0.02))?.costUsd).toBeCloseTo(0.26);
+    expect(claudeLedgerDelta(ledger(0.5, 0.01), ledger(0.75))).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+    expect(claudeLedgerDelta(ledger(0.75, 0.01), ledger(0.5, 0.01))).not.toHaveProperty("costUsd");
+    expect(
+      addClaudeLedgerUsage(
+        { inputTokens: 0, outputTokens: 0, costUsd: 0 },
+        { inputTokens: 1, outputTokens: 1, costUsd: 0.2 },
+      ),
+    ).toEqual({ inputTokens: 1, outputTokens: 1, costUsd: 0.2 });
+    expect(
+      normalizeClaudeTurnTokenUsage(
+        { subtype: "success", usage: { input_tokens: 5, output_tokens: 3 } },
+        false,
+        "completed",
+        [],
+        { ledger: { inputTokens: 5, outputTokens: 3, costUsd: 0.12 } },
+      ),
+    ).toMatchObject({ usageStatus: "complete", costUsd: 0.12 });
   });
 
   it("adds Claude steering segments to the final measured result once", () => {
