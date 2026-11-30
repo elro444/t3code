@@ -20767,5 +20767,9 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "b057165d401da034": "Plan mode. Click to return to build mode",
+  "67733c48eaaec73a": "Plan",
+  "49be351fddeab442": "Switch this thread into plan mode",
+  "c75b35c35859e768": "Switch this thread back to normal build mode"
 }
