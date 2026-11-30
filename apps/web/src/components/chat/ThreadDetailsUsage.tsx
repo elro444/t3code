@@ -11,8 +11,8 @@ import {
   type LimitPace,
   type LimitPoolWindow,
   paceOf,
-  paceRemainingPercent,
-  remainingPercent,
+  elapsedPercent,
+  usedPercent,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
@@ -54,13 +54,13 @@ export interface ThreadDetailsUsageInput {
 
 export type UsageTone = "error" | "warning" | null;
 
-function limitTone(left: number): UsageTone {
-  if (left <= 10) return "error";
-  if (left <= 20) return "warning";
+function limitTone(used: number): UsageTone {
+  if (used >= 90) return "error";
+  if (used >= 80) return "warning";
   return null;
 }
 
-/** The selected provider's limit windows. Each row reads as room left and opens the usage page. */
+/** The selected provider's limit windows. Each row reads as usage spent and opens the usage page. */
 export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
@@ -250,14 +250,14 @@ function LimitRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const left = remainingPercent(window);
+  const used = usedPercent(window);
   const pace = paceOf(window, now);
-  const timeLeft = paceRemainingPercent(window, now);
+  const elapsed = elapsedPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   const details = [
     accountLabel || null,
-    pace && timeLeft !== null
-      ? `${m(PACE_LABEL[pace])} · ${gt`${{ timeLeft }}% of the window left`}`
+    pace && elapsed !== null
+      ? `${m(PACE_LABEL[pace])} · ${gt`${{ elapsed }}% of the window passed`}`
       : null,
     window.resetsAt && resetsAt > now
       ? gt`Resets in ${{ duration: formatDuration(resetsAt - now, m) }} · ${{ time: formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m) }}`
@@ -266,17 +266,17 @@ function LimitRow({
   return (
     <UsageRow
       label={window.label}
-      fill={left}
-      tone={limitTone(left)}
-      tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      fill={used}
+      tone={limitTone(used)}
+      time={elapsed}
+      value={`${used}%`}
+      ariaValue={gt`${{ used }}% used`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
+            {gt`${{ label: window.label }}: ${{ used }}% used`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -293,7 +293,7 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const left = window.remainingPercent;
+  const used = window.usedPercent;
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])];
@@ -318,19 +318,19 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={left}
-      tone={limitTone(left)}
-      tick={window.paceRemainingPercent}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      fill={used}
+      tone={limitTone(used)}
+      time={window.paceBasis === null ? null : Math.round(window.paceBasis.elapsedPercent)}
+      value={`${used}%`}
+      ariaValue={gt`${{ used }}% used`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
             {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left`}
+              ? gt`${{ label: window.label }}: ${{ used }}% used across ${{ accounts }} accounts`
+              : gt`${{ label: window.label }}: ${{ used }}% used`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -349,6 +349,7 @@ export function UsageRow({
   fill,
   tone,
   tick = null,
+  time = null,
   value,
   ariaValue = value,
   description = [],
@@ -362,6 +363,8 @@ export function UsageRow({
   readonly tone: UsageTone;
   /** A marker on the bar, from 0 to 100. */
   readonly tick?: number | null;
+  /** Share of a limit window that has passed, drawn as a second bar under the fill. */
+  readonly time?: number | null;
   readonly value: string;
   readonly ariaValue?: string;
   /** Tooltip details a screen reader announces after the row's name. */
@@ -393,28 +396,38 @@ export function UsageRow({
           {label}
         </span>
         {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
-            {fill > 0 ? (
-              <span
-                className={cn(
-                  "absolute inset-y-0 left-0 rounded-full",
-                  tone === "error"
-                    ? "bg-error"
-                    : tone === "warning"
-                      ? "bg-warning"
-                      : muted
-                        ? "bg-muted-foreground"
-                        : "bg-foreground/80",
-                )}
-                style={{ width: `max(${fill}%, 6px)` }}
-              />
-            ) : null}
-            {tick !== null ? (
-              <span
-                aria-hidden
-                className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground/75"
-                style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
-              />
+          <span className="flex flex-col gap-0.75">
+            <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+              {fill > 0 ? (
+                <span
+                  className={cn(
+                    "absolute inset-y-0 left-0 rounded-full",
+                    tone === "error"
+                      ? "bg-error"
+                      : tone === "warning"
+                        ? "bg-warning"
+                        : muted
+                          ? "bg-muted-foreground"
+                          : "bg-foreground/80",
+                  )}
+                  style={{ width: `max(${fill}%, 6px)` }}
+                />
+              ) : null}
+              {tick !== null ? (
+                <span
+                  aria-hidden
+                  className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground/75"
+                  style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
+                />
+              ) : null}
+            </span>
+            {time !== null ? (
+              <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+                <span
+                  className="absolute inset-y-0 left-0 rounded-full bg-muted-foreground"
+                  style={{ width: `${time}%` }}
+                />
+              </span>
             ) : null}
           </span>
         ) : null}
