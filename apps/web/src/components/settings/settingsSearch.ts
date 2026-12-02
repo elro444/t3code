@@ -503,6 +503,14 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "status-line",
+    title: msg("Status line"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("statusline footer composer model branch context window tokens cost limits pace color"),
+    ],
+  },
+  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",

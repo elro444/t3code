@@ -6,7 +6,7 @@ import { formatContextWindowCompactionMessage } from "../components/chat/compact
 import * as DateTime from "effect/DateTime";
 import { ContextTransferId, ProviderThreadId, RunId, ThreadId } from "@t3tools/contracts";
 import { makeThreadProjectionFixture } from "../test-fixtures";
-import { formatContextWindowTokens } from "./contextWindow";
+import { formatContextWindowTokens } from "@t3tools/client-runtime/state/status-line";
 import {
   deriveLatestContextWindowSnapshot,
   latestProviderTurnTokenUsage,
