@@ -577,6 +577,11 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip
       ? [gt`Composer context`]
       : []),
+    ...(settings.composerStatusLineEnabled !== DEFAULT_UNIFIED_SETTINGS.composerStatusLineEnabled ||
+    Object.keys(settings.composerStatusLineItems).length > 0 ||
+    settings.composerStatusLineColorize
+      ? [gt("Status line")]
+      : []),
     ...getChangedTypographySettingLabels(settings, messages),
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
@@ -732,6 +737,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
+      composerStatusLineEnabled: DEFAULT_UNIFIED_SETTINGS.composerStatusLineEnabled,
+      composerStatusLineItems: DEFAULT_UNIFIED_SETTINGS.composerStatusLineItems,
+      composerStatusLineColorize: DEFAULT_UNIFIED_SETTINGS.composerStatusLineColorize,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
       diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
       diffLayout: DEFAULT_UNIFIED_SETTINGS.diffLayout,

@@ -3,6 +3,7 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageLimits,
+  type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
@@ -10,11 +11,13 @@ import {
   collectLimitPools,
   collectProviderUsageLimits,
   displayLimitWindows,
+  elapsedShare,
   hubRoutes,
   instanceHubs,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import type { StatusLineLimitWindow } from "@t3tools/client-runtime/state/status-line";
 
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
@@ -117,4 +120,38 @@ export function poolSources(window: LimitPoolWindow) {
   );
   const signedIn = window.members.some(({ account }) => account.environments.length > 0);
   return { hubs: [...new Set(hubs)], signedIn };
+}
+
+/** Every window the thread details card would show, for the status line. */
+export function threadLimitWindows(
+  providerInstanceId: ProviderInstanceId | null,
+  model: string | null,
+  providers: readonly ServerProvider[],
+  sources: UsageLimitSourceSnapshots,
+  now: number,
+): StatusLineLimitWindow[] {
+  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
+  const ownWindow = (window: ServerProviderUsageWindow): StatusLineLimitWindow => {
+    const elapsed = elapsedShare(window, now);
+    return {
+      label: window.label,
+      usedPercent: window.usedPercent,
+      pace:
+        elapsed === null
+          ? null
+          : { usedPercent: window.usedPercent, elapsedPercent: elapsed * 100 },
+    };
+  };
+  return [
+    ...(resolved?.kind === "pool"
+      ? resolved.windows.map((window) => ({
+          label: window.label,
+          usedPercent: window.usedPercent,
+          pace: window.paceBasis,
+        }))
+      : resolved !== null && limitsNotice(resolved.limits) === null
+        ? resolved.limits.windows.map(ownWindow)
+        : []),
+    ...resolveThreadHttpQuotas(providerInstanceId, sources).map(({ window }) => ownWindow(window)),
+  ];
 }

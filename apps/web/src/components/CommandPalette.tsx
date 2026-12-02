@@ -71,6 +71,7 @@ import {
   CornerLeftUpIcon,
   FileSearchIcon,
   FolderGit2Icon,
+  GaugeIcon,
   FolderIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
@@ -120,7 +121,7 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1734,6 +1735,21 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "projectSearch.toggle",
     run: async () => {
       openChildSearch("content", { query, linkedThreadSearch });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:toggle-status-line",
+    searchTerms: ["status line", "statusline", "context window", "tokens", "cost", "footer"],
+    title: clientSettings.composerStatusLineEnabled
+      ? gt("Hide status line")
+      : gt("Show status line"),
+    icon: <GaugeIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      updateClientSettings({
+        composerStatusLineEnabled: !clientSettings.composerStatusLineEnabled,
+      });
     },
   });
 

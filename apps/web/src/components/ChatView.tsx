@@ -342,6 +342,8 @@ import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
+import { ComposerStatusLine } from "./chat/ComposerStatusLine";
+import { threadCostUsd } from "@t3tools/client-runtime/state/status-line";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
@@ -2048,19 +2050,19 @@ export default function ChatView(props: ChatViewProps) {
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
-  const providerSubagentModels = selectedProviderEntry?.models ?? EMPTY_PROVIDER_MODELS;
+  const activeThreadModels = selectedProviderEntry?.models ?? EMPTY_PROVIDER_MODELS;
   // Providers can report dated model ids or aliases.
-  const providerSubagentModelSlug = selectedProviderEntry
+  const activeThreadModelSlug = selectedProviderEntry
     ? resolveSelectableModel(
         selectedProviderEntry.driverKind,
         activeThread?.modelSelection.model,
-        providerSubagentModels,
+        activeThreadModels,
       )
     : null;
-  const providerSubagentCatalogModel = providerSubagentModels.find(
-    (model) => model.slug === providerSubagentModelSlug,
+  const providerSubagentCatalogModel = activeThreadModels.find(
+    (model) => model.slug === activeThreadModelSlug,
   );
-  const providerSubagentModelLabel = providerSubagentCatalogModel
+  const activeThreadModelLabel = providerSubagentCatalogModel
     ? getTriggerDisplayModelName(providerSubagentCatalogModel, selectedProviderEntry?.driverKind)
     : formatModelSlugName(activeThread?.modelSelection.model ?? "");
   const providerSubagentEffortLabel =
@@ -2068,7 +2070,7 @@ export default function ChatView(props: ChatViewProps) {
       ? null
       : formatModelSelectionEffort(
           activeThread.modelSelection,
-          providerSubagentModels,
+          activeThreadModels,
           reportedModelSelection,
         );
   const showComposerContextStrip =
@@ -4034,7 +4036,7 @@ export default function ChatView(props: ChatViewProps) {
                                     providerInstanceEntries,
                                   )
                                 }
-                                modelLabel={providerSubagentModelLabel}
+                                modelLabel={activeThreadModelLabel}
                                 effortLabel={providerSubagentEffortLabel}
                                 status={providerSubagentStatus}
                                 onOpenParent={parentThreadLink?.open ?? null}
@@ -4295,6 +4297,28 @@ export default function ChatView(props: ChatViewProps) {
                                 />
                               </div>
                             )}
+                            {isServerThread && !embedded && settings.composerStatusLineEnabled ? (
+                              <div className="pointer-events-auto">
+                                <ComposerStatusLine
+                                  modelLabel={activeThreadModelLabel || null}
+                                  branch={activeThreadBranch}
+                                  contextWindow={activeContextWindow}
+                                  costUsd={threadCostUsd(serverProjection?.providerTurns ?? [])}
+                                  usage={{
+                                    providerInstanceId: activeProviderInstanceId,
+                                    model: activeUsageModel,
+                                    providers: providerStatuses,
+                                    sources:
+                                      serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+                                  }}
+                                  onOpenUsageLimits={
+                                    usageLimitsOffered && usageLimitsKey !== null
+                                      ? openUsageLimits
+                                      : null
+                                  }
+                                />
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                       </ComposerSurface.Shell>
