@@ -29,6 +29,7 @@ import * as Stream from "effect/Stream";
 
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import { withExternalUsageLimits } from "./externalUsageLimits.ts";
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -419,10 +420,13 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   yield* Scope.addFinalizer(childScope, Deferred.done(retired, Exit.void));
   const created = createResult.success;
   const { instance, setPresentation } = withLivePresentation(
-    {
-      ...created,
-      orchestrationAdapter: { ...created.orchestrationAdapter, retired: Deferred.await(retired) },
-    },
+    yield* withExternalUsageLimits(
+      {
+        ...created,
+        orchestrationAdapter: { ...created.orchestrationAdapter, retired: Deferred.await(retired) },
+      },
+      entry.config,
+    ),
     entry,
     driver.metadata.snapshotOmitsDisplayName ? undefined : driver.metadata.displayName,
   );
