@@ -87,20 +87,18 @@ export function ComposerStatusLine({
   if (limit) {
     segments.push({
       id: "limits",
-      text: gt("{label} {used}% used", { label: limit.label, used: limit.used }),
+      text: gt`${{ label: limit.label }} ${{ used: limit.used }}% used`,
       tone: limit.tone,
     });
   }
   if (pace) {
+    const ratio = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(pace.ratio);
     segments.push({
       id: "pace",
-      text: gt("{label} {ratio}× pace", {
-        label: pace.label,
-        ratio: new Intl.NumberFormat(locale, {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        }).format(pace.ratio),
-      }),
+      text: gt`${{ label: pace.label }} ${{ ratio }}× pace`,
       tone: pace.tone,
     });
   }
@@ -114,8 +112,8 @@ export function ComposerStatusLine({
         aria-expanded={menuOpen}
         aria-label={
           onOpenUsageLimits
-            ? gt("Status line. Click for usage limits, right-click for options")
-            : gt("Status line options")
+            ? gt`Status line. Click for usage limits, right-click for options`
+            : gt`Status line options`
         }
         onClick={() => (onOpenUsageLimits ? onOpenUsageLimits() : setMenuOpen(true))}
         onContextMenu={(event) => {
@@ -125,7 +123,7 @@ export function ComposerStatusLine({
         className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden px-3 py-1 text-start text-muted-foreground text-xs tabular-nums hover:text-foreground/80"
       >
         {segments.length === 0 ? (
-          <span className="truncate">{gt("Status line")}</span>
+          <span className="truncate">{gt`Status line`}</span>
         ) : (
           segments.map((segment, index) => (
             <Fragment key={segment.id}>

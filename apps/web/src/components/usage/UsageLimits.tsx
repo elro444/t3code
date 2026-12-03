@@ -171,9 +171,7 @@ function WindowBar({
           ) : null}
           {resetsAt ? (
             <span className="text-muted-foreground">
-              {resetsIn
-                ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}`
-                : gt`Resets ${{ resetsAt }}`}
+              {resetsIn ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}` : gt`Resets ${{ resetsAt }}`}
             </span>
           ) : null}
         </div>

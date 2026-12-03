@@ -584,7 +584,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.composerStatusLineEnabled !== DEFAULT_UNIFIED_SETTINGS.composerStatusLineEnabled ||
     Object.keys(settings.composerStatusLineItems).length > 0 ||
     settings.composerStatusLineColorize
-      ? [gt("Status line")]
+      ? [gt`Status line`]
       : []),
     ...getChangedTypographySettingLabels(settings, messages),
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))

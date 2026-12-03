@@ -280,7 +280,7 @@ export function ComposerControlsBar(props: {
                 type="button"
                 size={controlSize}
                 className="shrink-0"
-                aria-label={gt("Plan mode. Click to return to build mode")}
+                aria-label={gt`Plan mode. Click to return to build mode`}
                 onClick={() => handleInteractionModeChange("default")}
               />
             }
@@ -294,12 +294,10 @@ export function ComposerControlsBar(props: {
               data-composer-control-label
               className={controlSize === "xs" ? "sr-only" : undefined}
             >
-              {gt("Plan")}
+              {gt({ context: "composer chip: the thread is in plan mode" })`Plan`}
             </span>
           </TooltipTrigger>
-          <TooltipPopup side="top">
-            {gt("Plan mode. Click to return to build mode")}
-          </TooltipPopup>
+          <TooltipPopup side="top">{gt`Plan mode. Click to return to build mode`}</TooltipPopup>
         </Tooltip>
       ) : null}
 
