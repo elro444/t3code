@@ -87,7 +87,10 @@ type SidebarInstanceContextProps = {
   side: "left" | "right";
 };
 
-type SidebarMobileContextProps = Pick<SidebarContextProps, "isMobile" | "setOpen" | "setOpenMobile">;
+type SidebarMobileContextProps = Pick<
+  SidebarContextProps,
+  "isMobile" | "setOpen" | "setOpenMobile"
+>;
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 // Unchanged by open and close, so the thread list does not re-render every row on each toggle.

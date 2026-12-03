@@ -4,7 +4,7 @@ import {
   STATUS_LINE_ITEM_IDS,
   type StatusLineItemId,
 } from "@t3tools/client-runtime/state/status-line";
-import { msg, T, useMessages } from "gt-react";
+import { msg, type Msg, T, useMessages } from "gt-react";
 
 import {
   getClientSettings,
@@ -13,15 +13,15 @@ import {
 } from "../../hooks/useSettings";
 import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../ui/menu";
 
-const STATUS_LINE_ITEM_LABELS: Record<StatusLineItemId, string> = {
+const STATUS_LINE_ITEM_LABELS: Record<StatusLineItemId, string | Msg> = {
   model: msg("Model"),
   branch: msg("Branch"),
   context: msg("Context window"),
-  cost: msg("Cost", { $context: "status line item: estimated spend in this thread" }),
+  cost: msg({ context: "status line item: estimated spend in this thread" })`Cost`,
   limits: msg("Usage limits"),
-  pace: msg("Pace", {
-    $context: "status line item: how fast usage limits are spent compared to time elapsed",
-  }),
+  pace: msg({
+    context: "status line item: how fast usage limits are spent compared to time elapsed",
+  })`Pace`,
 };
 
 /** Menu body that picks status line segments. The status line's menu and Settings share it. */

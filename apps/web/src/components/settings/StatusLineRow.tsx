@@ -24,13 +24,11 @@ export function StatusLineRow() {
   return (
     <SettingsRow
       {...searchableSetting("status-line")}
-      description={gt(
-        "Show model, branch, context window, cost, usage limits, and pace in one line below the composer. Click it for usage limits; right-click to choose what it shows.",
-      )}
+      description={gt`Show model, branch, context window, cost, usage limits, and pace in one line below the composer. Click it for usage limits; right-click to choose what it shows.`}
       resetAction={
         isDefault ? null : (
           <SettingResetButton
-            ariaLabel={gt("Reset status line to default")}
+            ariaLabel={gt`Reset status line to default`}
             onClick={() =>
               updateClientSettings({
                 composerStatusLineEnabled: false,
@@ -50,10 +48,7 @@ export function StatusLineRow() {
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={gt("Status line: {shown} of {total} shown", {
-                      shown,
-                      total: STATUS_LINE_ITEM_IDS.length,
-                    })}
+                    aria-label={gt`Status line: ${{ shown }} of ${{ total: STATUS_LINE_ITEM_IDS.length }} shown`}
                   />
                 }
               >
@@ -72,7 +67,7 @@ export function StatusLineRow() {
             onCheckedChange={(checked) =>
               updateClientSettings({ composerStatusLineEnabled: Boolean(checked) })
             }
-            aria-label={gt("Show status line below the composer")}
+            aria-label={gt`Show status line below the composer`}
           />
         </div>
       }

@@ -1742,9 +1742,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:toggle-status-line",
     searchTerms: ["status line", "statusline", "context window", "tokens", "cost", "footer"],
-    title: clientSettings.composerStatusLineEnabled
-      ? gt("Hide status line")
-      : gt("Show status line"),
+    title: clientSettings.composerStatusLineEnabled ? gt`Hide status line` : gt`Show status line`,
     icon: <GaugeIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       updateClientSettings({
