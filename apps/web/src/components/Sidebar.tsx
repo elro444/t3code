@@ -966,7 +966,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const { isMobile, setOpen, setOpenMobile } = useSidebarMobile();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -3077,6 +3077,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       handleThreadContextMenu(threadRef, position, source, true),
   );
 
+  const focusThreadSearch = useStableCallback(() => {
+    if (isMobile) setOpenMobile(true);
+    else setOpen(true);
+    // A collapsed sidebar stays inert until the open state commits.
+    requestAnimationFrame(() => {
+      threadSearchInputRef.current?.focus();
+      threadSearchInputRef.current?.select();
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- desktop forwards the search shortcut from a focused browser preview as a menu action
+  useEffect(
+    () =>
+      window.desktopBridge?.onMenuAction((action) => {
+        if (action === "sidebar.search") focusThreadSearch();
+      }),
+    [focusThreadSearch],
+  );
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
     const onWindowKeyDown = (event: KeyboardEvent, capture: boolean) => {
@@ -3088,6 +3106,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         platform: navigator.platform,
         context: threadShortcutContext(routeThreadRef),
       });
+      if (command === "sidebar.search") {
+        event.preventDefault();
+        event.stopPropagation();
+        focusThreadSearch();
+        return;
+      }
       const navigateToRowKey = (targetRowKey: string | null) => {
         if (!targetRowKey) return false;
         const targetDraftId = draftIdByRowKey.get(targetRowKey);
@@ -3129,6 +3153,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   }, [
     draftIdByRowKey,
+    focusThreadSearch,
     keybindings,
     navigateToDraft,
     navigateToThread,

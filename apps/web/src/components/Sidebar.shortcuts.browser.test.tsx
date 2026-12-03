@@ -43,6 +43,8 @@ vi.mock(import("~/state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1", when: "!previewFocus" },
     { key: "ctrl+e", command: "thread.next", when: "!terminalFocus" },
     { key: "ctrl+q", command: "thread.previous", when: "!terminalFocus" },
+    { key: "mod+b", command: "sidebar.toggle" },
+    { key: "mod+alt+f", command: "sidebar.search", when: "!terminalFocus" },
   ]);
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -200,4 +202,35 @@ it("waits on thread navigation shortcuts while a confirmation dialog is open", a
   await userEvent.keyboard("{Control>}1{/Control}");
   expect(router.history.location.pathname).toBe(secondPath);
   expect(events.at(-1)?.defaultPrevented).toBe(true);
+});
+
+it("opens a collapsed sidebar and focuses its thread search on the search shortcut", async () => {
+  const thread = threadWithHistory("thread-a", 1);
+  using _environment = installFakeEnvironment([thread]);
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const search = page.getByRole("combobox", { name: "Search threads" });
+  await expect.element(search).toBeVisible();
+  await userEvent.fill(search, "stale");
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+
+  const sidebarState = () =>
+    document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state");
+  await userEvent.keyboard("{Control>}b{/Control}");
+  await vi.waitFor(() => expect(sidebarState()).toBe("collapsed"));
+
+  await userEvent.keyboard("{Control>}{Alt>}f{/Alt}{/Control}");
+  await expect.element(search).toHaveFocus();
+  expect(sidebarState()).toBe("expanded");
+  const input = search.element() as HTMLInputElement;
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, "stale".length]);
 });
