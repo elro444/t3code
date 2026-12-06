@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render } from "../../../test/render";
+import { clearUserBackground, saveUserBackground } from "../../userBackground";
 import { useSettingsRestore } from "./SettingsPanels";
 
 const state = vi.hoisted(() => ({
@@ -65,6 +66,21 @@ describe("Restore device defaults", () => {
     expect(state.settings?.sidebarRowLayout).toEqual({});
     expect(state.settings?.threadDetailsOrder).toEqual([]);
     expect(state.settings?.fontSmoothing).toBe(true);
+  });
+
+  it("removes the background image and unsets its settings", async () => {
+    await saveUserBackground(new File(["GIF89a"], "party.gif", { type: "image/gif" }));
+    state.settings = { ...DEFAULT_UNIFIED_SETTINGS, backgroundImageDim: 30 } as UnifiedSettings;
+    await using screen = await render(<RestoreProbe />);
+
+    await expect
+      .element(screen.getByRole("button", { name: /Background image/ }))
+      .toBeInTheDocument();
+    await screen.getByRole("button").click();
+    await expect.element(screen.getByRole("button", { name: "Restore: nothing" })).toBeVisible();
+    expect(state.settings?.backgroundImageDim).toBe(DEFAULT_UNIFIED_SETTINGS.backgroundImageDim);
+    expect(document.documentElement.hasAttribute("data-user-background")).toBe(false);
+    await clearUserBackground();
   });
 
   it("does not list snooze options that only differ from the defaults in row order", async () => {

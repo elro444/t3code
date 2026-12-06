@@ -40,6 +40,7 @@ import {
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { startUserBackground } from "./userBackground";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -105,6 +106,12 @@ function startClientAppearance(): void {
       } else {
         root.style.removeProperty("--glass-blur");
       }
+    }
+    if (previous?.backgroundImageDim !== settings.backgroundImageDim) {
+      root.style.setProperty("--user-background-dim", `${settings.backgroundImageDim}%`);
+    }
+    if (previous?.backgroundImageFit !== settings.backgroundImageFit) {
+      root.dataset.userBackgroundFit = settings.backgroundImageFit;
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
@@ -284,6 +291,7 @@ export function startAppServices(): AppRouter {
   });
   startEnvironmentThemeRepaint();
   startThemeBackground();
+  startUserBackground();
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();

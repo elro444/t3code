@@ -2756,3 +2756,34 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* The background chosen in Settings › Appearance. It reuses `--theme-background-image`, so theme
+   CSS that already shows that image keeps working, and dims it with the theme's own canvas. */
+:root[data-user-background] [data-workspace-area="conversation"] {
+  --user-background-veil: color-mix(
+    in srgb,
+    var(--background) var(--user-background-dim, 60%),
+    transparent
+  );
+  background-color: var(--background);
+  background-image:
+    linear-gradient(var(--user-background-veil), var(--user-background-veil)),
+    var(--theme-background-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size:
+    100% 100%,
+    cover;
+}
+:root[data-user-background][data-user-background-fit="contain"]
+  [data-workspace-area="conversation"] {
+  background-size:
+    100% 100%,
+    contain;
+}
+:root[data-user-background][data-user-background-fit="tile"] [data-workspace-area="conversation"] {
+  background-repeat: no-repeat, repeat;
+  background-size:
+    100% 100%,
+    auto;
+}

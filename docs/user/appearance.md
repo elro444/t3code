@@ -14,6 +14,12 @@ Customize T3 Code's theme, light/dark appearance, math rendering, motion, and cu
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
 
+## Background image
+
+On web and desktop, choose **Settings → Appearance → Background image** to show a GIF, PNG, JPEG, or WebP (up to 16 MB) behind the conversation. It is saved on this device only. Adjust **Background dimming** to keep messages readable and **Background size** to fill, fit, or tile the image.
+
+Your background replaces a theme's [background image](#background-image-1) while it is set; remove it to see the theme's again. With OS reduced motion on, a GIF shows its first frame only. **Restore defaults** removes it.
+
 ## Math
 
 Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in messages and Markdown previews on web, desktop, and mobile.
@@ -88,4 +94,4 @@ Place a JPEG, PNG, or WebP file (up to 16 MB) next to a published theme file wit
 }
 ```
 
-Delete the image file to remove it.
+Delete the image file to remove it. A [background chosen in settings](#background-image) replaces it on that device.
