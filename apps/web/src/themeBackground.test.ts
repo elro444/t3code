@@ -37,7 +37,11 @@ vi.mock(
     }) as never,
 );
 
-import { applyThemeBackground, startThemeBackground } from "./themeBackground";
+import {
+  applyThemeBackground,
+  setUserBackgroundUrl,
+  startThemeBackground,
+} from "./themeBackground";
 import { invalidateCustomThemes } from "./themePalette";
 
 const BACKGROUND = "--theme-background-image";
@@ -48,6 +52,7 @@ const loaded = async () => ({ ok: true, blob: async () => image });
 function setup(storage: Record<string, string> = {}) {
   vi.useFakeTimers();
   const properties = new Map<string, string>();
+  const attributes = new Set<string>();
   const browser = Object.assign(new EventTarget(), {
     localStorage: { getItem: (key: string) => storage[key] ?? null },
   });
@@ -57,6 +62,8 @@ function setup(storage: Record<string, string> = {}) {
     documentElement: {
       dataset: { themeId: "nightfall" },
       classList: { toggle: () => false },
+      toggleAttribute: (name: string, force: boolean) =>
+        force ? attributes.add(name) : attributes.delete(name),
       style: {
         setProperty: (name: string, value: string) => properties.set(name, value),
         removeProperty: (name: string) => properties.delete(name),
@@ -69,11 +76,13 @@ function setup(storage: Record<string, string> = {}) {
   const stop = startThemeBackground();
   return {
     properties,
+    attributes,
     browser,
     fetchBackground,
     stop,
     [Symbol.dispose]() {
       stop();
+      setUserBackgroundUrl(null);
       applyThemeBackground(undefined);
       vi.unstubAllGlobals();
       invalidateCustomThemes();
@@ -107,5 +116,29 @@ describe("theme backgrounds", () => {
     }
     expect(t.fetchBackground).toHaveBeenCalledTimes(5);
     expect(t.properties.get(BACKGROUND)).toMatch(/^url\("blob:/);
+  });
+
+  it("shows the background chosen in settings over the theme's, and the theme's once removed", async () => {
+    using t = setup();
+    t.fetchBackground.mockImplementation(loaded);
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    const themeBackground = t.properties.get(BACKGROUND);
+    expect(themeBackground).toMatch(/^url\("blob:/);
+
+    setUserBackgroundUrl("blob:chosen");
+    expect(t.properties.get(BACKGROUND)).toBe('url("blob:chosen")');
+    expect(t.attributes.has("data-user-background")).toBe(true);
+
+    applyThemeBackground(undefined);
+    expect(t.properties.get(BACKGROUND)).toBe('url("blob:chosen")');
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.properties.get(BACKGROUND)).toBe('url("blob:chosen")');
+
+    setUserBackgroundUrl(null);
+    expect(t.properties.get(BACKGROUND)).toMatch(/^url\("blob:/);
+    expect(t.properties.get(BACKGROUND)).not.toBe('url("blob:chosen")');
+    expect(t.attributes.has("data-user-background")).toBe(false);
   });
 });

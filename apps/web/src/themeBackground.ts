@@ -18,12 +18,28 @@ let shownKey: string | null = null;
 let loading: AbortController | null = null;
 let objectUrl: string | null = null;
 
-function show(nextUrl: string | null): void {
+// Set in Settings › Appearance; wins over the published theme's image.
+let userUrl: string | null = null;
+
+function render(): void {
   const root = document.documentElement;
-  if (nextUrl === null) root.style.removeProperty(THEME_BACKGROUND_VARIABLE);
-  else root.style.setProperty(THEME_BACKGROUND_VARIABLE, `url("${nextUrl}")`);
+  const url = userUrl ?? objectUrl;
+  if (url === null) root.style.removeProperty(THEME_BACKGROUND_VARIABLE);
+  else root.style.setProperty(THEME_BACKGROUND_VARIABLE, `url("${url}")`);
+  root.toggleAttribute("data-user-background", userUrl !== null);
+}
+
+function show(nextUrl: string | null): void {
   if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
   objectUrl = nextUrl;
+  render();
+}
+
+/** The caller owns `url` and revokes it after replacing it. */
+export function setUserBackgroundUrl(url: string | null): void {
+  if (typeof document === "undefined") return;
+  userUrl = url;
+  render();
 }
 
 async function loadBackground(
@@ -52,7 +68,8 @@ async function loadBackground(
 }
 
 /**
- * Sets `--theme-background-image` to the image published beside `themeId`, or clears it.
+ * Sets `--theme-background-image` to the image published beside `themeId`, or clears it,
+ * unless the user chose their own background in settings.
  * The image is copied into a blob URL once per revision, so the signed URL may expire.
  */
 export function applyThemeBackground(themeId: string | undefined): void {
