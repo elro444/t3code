@@ -17,6 +17,7 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   width,
   height,
   padding: 48,
+  startGutter: 0,
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
@@ -45,6 +46,21 @@ describe("chat canvas model", () => {
     expect(resolve(1400)).toBe("inline");
     expect(resolve(900)).toBe("popover");
     expect(resolve(1400, 900)).toBe("popover");
+  });
+
+  it("counts the minimap's start gutter when deciding whether the details card fits inline", () => {
+    const resolve = (startGutter: number) => {
+      const model = resolveChatCanvasModel({
+        measurements: { ...measurements(1020), detailsCardWidth: 288, startGutter },
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen: true,
+      });
+      return { mode: model.detailsCardMode, chatWidth: model.layout.chat.width };
+    };
+    expect(resolve(0).mode).toBe("inline");
+    expect(resolve(48)).toEqual({ mode: "popover", chatWidth: 768 });
   });
 
   it("moves the card into a popover when a preview below it leaves too little height", () => {
