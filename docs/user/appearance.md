@@ -16,7 +16,7 @@ Git-backed projects show branch and worktree controls below the composer before 
 
 ## Background image
 
-On web and desktop, choose **Settings → Appearance → Background image** to show a GIF, PNG, JPEG, or WebP (up to 16 MB) behind the conversation. It is saved on this device only. Adjust **Background dimming** to keep messages readable and **Background size** to fill, fit, or tile the image.
+On web and desktop, choose **Settings → Appearance → Background image** to show a GIF, PNG, JPEG, or WebP (up to 16 MB) behind the conversation. It is saved on this device only. Messages sit on a translucent panel in your theme's colors; adjust **Background dimming** to make it more solid and **Background size** to fill, fit, or tile the image.
 
 Your background replaces a theme's [background image](#background-image-1) while it is set; remove it to see the theme's again. With OS reduced motion on, a GIF shows its first frame only. **Restore defaults** removes it.
 
