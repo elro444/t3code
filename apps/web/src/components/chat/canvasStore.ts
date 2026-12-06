@@ -16,6 +16,8 @@ export interface ChatCanvasMeasurements {
   readonly narrowestWidth?: number;
   readonly height: number;
   readonly padding: number;
+  /** The background's minimap gutter before the chat lane; 0 without one. */
+  readonly startGutter: number;
   readonly maxChatWidth: number;
   readonly maxHtmlPreviewWidth: number;
   readonly minChatWidth: number;
@@ -46,6 +48,7 @@ const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
   width: 0,
   height: 0,
   padding: 48,
+  startGutter: 0,
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
@@ -64,6 +67,7 @@ const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) 
   a.narrowestWidth === b.narrowestWidth &&
   a.height === b.height &&
   a.padding === b.padding &&
+  a.startGutter === b.startGutter &&
   a.maxChatWidth === b.maxChatWidth &&
   a.maxHtmlPreviewWidth === b.maxHtmlPreviewWidth &&
   a.minChatWidth === b.minChatWidth &&
@@ -163,6 +167,7 @@ export function resolveChatCanvasModel({
     container,
     preview,
     padding: measurements.padding,
+    startGutter: measurements.startGutter,
     maxChatWidth: measurements.maxChatWidth,
     maxHtmlPreviewWidth: measurements.maxHtmlPreviewWidth,
     minChatWidth: measurements.minChatWidth,

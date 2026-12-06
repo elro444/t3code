@@ -146,6 +146,7 @@ export function TimelineMinimap({
             "absolute top-1/2 -translate-y-1/2",
             hitStripWidth > 0 && !passThrough ? "pointer-events-auto" : "pointer-events-none",
           )}
+          data-minimap-rail
           ref={railRef}
           onMouseDown={() => {
             if (pressedOnStripRef.current) return;
