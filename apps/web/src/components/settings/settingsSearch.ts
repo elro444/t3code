@@ -370,6 +370,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "background-image",
+    title: msg("Background image"),
+    to: "/settings/appearance",
+    searchTerms: [msg("wallpaper gif animated picture photo backdrop conversation")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

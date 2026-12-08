@@ -2756,3 +2756,110 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* The background chosen in Settings › Appearance. It reuses `--theme-background-image`, so theme
+   CSS that already shows that image keeps working. A light veil of the theme's canvas sits over the
+   image, and a translucent card-colored panel follows the chat lane so messages stay readable. */
+:root[data-user-background] {
+  /* How far the panel reaches past the chat lane. */
+  --user-background-panel-padding: 0.75rem;
+  --user-background-panel-border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  --user-background-panel-fill: color-mix(
+    in srgb,
+    var(--card) var(--user-background-dim, 60%),
+    transparent
+  );
+}
+:root[data-user-background] [data-workspace-area="conversation"] {
+  --user-background-veil: color-mix(
+    in srgb,
+    var(--background) calc(var(--user-background-dim, 60%) / 3),
+    transparent
+  );
+  /* The panel wraps the composer; scrolling messages stop this far above the composer. */
+  --user-background-panel-gap: 0.25rem;
+  --user-background-panel-bottom: calc(
+    var(--chat-composer-inset, 0px) + var(--user-background-panel-gap)
+  );
+  isolation: isolate;
+  background-color: var(--background);
+  background-image:
+    linear-gradient(var(--user-background-veil), var(--user-background-veil)),
+    var(--theme-background-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size:
+    100% 100%,
+    cover;
+}
+/* ChatView renders the panel in the composer's own lane and column, so the two always line up. */
+:root[data-user-background] [data-user-background-panel] {
+  display: block;
+}
+[data-user-background-panel] > div::before {
+  content: "";
+  position: absolute;
+  inset: var(--user-background-panel-gap) calc(-1 * var(--user-background-panel-padding));
+  border: var(--user-background-panel-border);
+  border-radius: 1rem;
+  background: var(--user-background-panel-fill);
+}
+:root[data-user-background] [data-workspace-area="conversation"] .messages-timeline-scroll {
+  clip-path: inset(var(--user-background-panel-gap) 0 var(--user-background-panel-bottom) 0);
+}
+/* On a new thread the panel hugs the headline and composer instead of the whole lane. The
+   headline sits above the composer stack, so the panel is drawn in two halves that meet there. */
+:root[data-user-background] [data-draft-hero] [data-draft-hero-headline]::before,
+:root[data-user-background] [data-draft-hero] [data-chat-composer-stack]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border: var(--user-background-panel-border);
+  background: var(--user-background-panel-fill);
+  pointer-events: none;
+}
+:root[data-user-background] [data-draft-hero] [data-draft-hero-headline]::before {
+  inset: calc(-1 * var(--user-background-panel-padding))
+    calc(-1 * var(--user-background-panel-padding)) 0;
+  border-bottom: none;
+  border-radius: 1rem 1rem 0 0;
+}
+:root[data-user-background] [data-draft-hero] [data-chat-composer-stack]::before {
+  inset: 0 calc(-1 * var(--user-background-panel-padding))
+    calc(-1 * var(--user-background-panel-padding));
+  border-top: none;
+  border-radius: 0 0 1rem 1rem;
+}
+/* The timeline minimap sits in the lane's start gutter and gets a panel of its own. While it shows,
+   ChatCanvas measures --user-background-gutter and lays the chat lane out clear of it. */
+:root[data-user-background] [data-persistent-gutter="true"] [data-minimap-rail]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem auto -0.75rem -0.5rem;
+  width: 2.5rem;
+  border: var(--user-background-panel-border);
+  border-radius: 0.75rem;
+  background: var(--user-background-panel-fill);
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  :root[data-user-background] {
+    --user-background-panel-padding: 1.5rem;
+  }
+  :root[data-user-background] [data-chat-canvas]:has([data-persistent-gutter="true"]) {
+    --user-background-gutter: 3rem;
+  }
+}
+:root[data-user-background][data-user-background-fit="contain"]
+  [data-workspace-area="conversation"] {
+  background-size:
+    100% 100%,
+    contain;
+}
+:root[data-user-background][data-user-background-fit="tile"] [data-workspace-area="conversation"] {
+  background-repeat: no-repeat, repeat;
+  background-size:
+    100% 100%,
+    auto;
+}
