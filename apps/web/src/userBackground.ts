@@ -12,7 +12,7 @@ export const USER_BACKGROUND_TYPES = ["image/gif", "image/png", "image/jpeg", "i
 export const MAX_USER_BACKGROUND_BYTES = 16 * 1024 * 1024;
 
 export interface UserBackground {
-  /** Blob URL of what is on screen: a still first frame of a GIF under reduced motion. */
+  /** Blob URL of what is on screen: a GIF's still first frame unless it may animate now. */
   readonly url: string;
 }
 
@@ -49,20 +49,43 @@ async function withStore<A>(
 }
 
 let snapshot: UserBackground | null = null;
+/** The saved image, and for a GIF its first frame, both kept so focus changes only swap URLs. */
+let loaded: { readonly url: string; readonly stillUrl: string | null } | null = null;
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
 let loadGeneration = 0;
 
-function publish(next: UserBackground | null): void {
-  const previous = snapshot;
-  snapshot = next;
-  setUserBackgroundUrl(next?.url ?? null);
-  if (previous !== null) URL.revokeObjectURL(previous.url);
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+}
+
+// A GIF behind the whole conversation repaints that area every frame, so it only plays while it is
+// on screen. An unfocused window still counts: it is often in view on another monitor.
+function mayAnimate(): boolean {
+  return document.visibilityState === "visible" && !prefersReducedMotion();
+}
+
+function refresh(): void {
+  const url =
+    loaded === null
+      ? null
+      : loaded.stillUrl !== null && !mayAnimate()
+        ? loaded.stillUrl
+        : loaded.url;
+  if ((snapshot?.url ?? null) === url) return;
+  snapshot = url === null ? null : { url };
+  setUserBackgroundUrl(url);
   for (const listener of listeners) listener();
 }
 
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+function replaceLoaded(next: typeof loaded): void {
+  const previous = loaded;
+  loaded = next;
+  refresh();
+  if (previous !== null) {
+    URL.revokeObjectURL(previous.url);
+    if (previous.stillUrl !== null) URL.revokeObjectURL(previous.stillUrl);
+  }
 }
 
 async function stillFrame(blob: Blob): Promise<Blob> {
@@ -88,12 +111,18 @@ async function reload(): Promise<void> {
   } catch {
     stored = undefined;
   }
-  let shown = stored instanceof Blob ? stored : undefined;
-  if (shown && shown.type === "image/gif" && prefersReducedMotion()) {
-    shown = await stillFrame(shown).catch(() => shown);
-  }
+  const image = stored instanceof Blob ? stored : undefined;
+  const still =
+    image?.type === "image/gif" ? await stillFrame(image).catch(() => undefined) : undefined;
   if (generation !== loadGeneration) return;
-  publish(shown ? { url: URL.createObjectURL(shown) } : null);
+  replaceLoaded(
+    image
+      ? {
+          url: URL.createObjectURL(image),
+          stillUrl: still ? URL.createObjectURL(still) : null,
+        }
+      : null,
+  );
 }
 
 function changed(): void {
@@ -121,21 +150,26 @@ export async function clearUserBackground(): Promise<void> {
   changed();
 }
 
-/** Shows the saved background and follows changes from settings, other tabs, and reduced motion. */
+/**
+ * Shows the saved background and follows changes from settings and other tabs. A GIF pauses on its
+ * first frame while the window is hidden, or when reduced motion is on.
+ */
 export function startUserBackground(): () => void {
   if (typeof indexedDB === "undefined") return () => {};
   channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL_NAME);
   const onRemoteChange = () => void reload();
   channel?.addEventListener("message", onRemoteChange);
   const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  motion?.addEventListener("change", onRemoteChange);
+  motion?.addEventListener("change", refresh);
+  document.addEventListener("visibilitychange", refresh);
   void reload();
   return () => {
     channel?.close();
     channel = null;
-    motion?.removeEventListener("change", onRemoteChange);
+    motion?.removeEventListener("change", refresh);
+    document.removeEventListener("visibilitychange", refresh);
     loadGeneration++;
-    publish(null);
+    replaceLoaded(null);
   };
 }
 
