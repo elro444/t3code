@@ -22,7 +22,67 @@ const expectClear = (result: ReturnType<typeof resolve>) => {
   );
 };
 
+/** Where the lane's CSS draws the chat: a column up to the max width, centered between the insets. */
+const renderedLane = (
+  containerWidth: number,
+  chat: { insetStart: number; insetEnd: number },
+  padding = 48,
+  maxChatWidth = 768,
+) => {
+  const start = padding + chat.insetStart;
+  const end = containerWidth - padding - chat.insetEnd;
+  const width = Math.min(end - start, maxChatWidth);
+  return { left: (start + end - width) / 2, width };
+};
+
 describe("chat canvas layout", () => {
+  it("keeps the chat lane clear of a start gutter only when the canvas is too narrow to center it", () => {
+    const wide = resolveChatCanvasLayout({
+      container: { width: 1600, height: 900 },
+      preview: null,
+      startGutter: 48,
+    });
+    expect(wide.chat).toEqual(
+      resolveChatCanvasLayout({ container: { width: 1600, height: 900 }, preview: null }).chat,
+    );
+
+    const narrow = resolveChatCanvasLayout({
+      container: { width: 800, height: 900 },
+      preview: null,
+      startGutter: 48,
+    });
+    expect(narrow.chat.left).toBe(96);
+    expect(narrow.chat.width).toBe(800 - 96 - 48);
+    expect(renderedLane(800, narrow.chat)).toEqual({ left: 96, width: 656 });
+
+    // Full width, but pushed right of center by the gutter.
+    for (const width of [912, 930, 950, 960]) {
+      const chat = resolveChatCanvasLayout({
+        container: { width, height: 900 },
+        preview: null,
+        startGutter: 48,
+      }).chat;
+      expect(chat.left, String(width)).toBeGreaterThanOrEqual(96);
+      expect(renderedLane(width, chat), String(width)).toEqual({
+        left: chat.left,
+        width: chat.width,
+      });
+    }
+
+    const beside = resolveChatCanvasLayout({
+      container: { width: 1400, height: 900 },
+      preview: { ...preview, position: { x: 900, y: 500 } },
+      composerHeight: 180,
+      startGutter: 48,
+    });
+    expect(beside.chat.left).toBeGreaterThanOrEqual(96);
+    expect(beside.chat.left + beside.chat.width + 12).toBeLessThanOrEqual(beside.frame!.x);
+    expect(renderedLane(1400, beside.chat)).toEqual({
+      left: beside.chat.left,
+      width: beside.chat.width,
+    });
+  });
+
   it("does not enlarge the preview when its right edge is dragged inward", () => {
     for (const height of [300, 400, 600, 900]) {
       for (const x of [12, 200, 500, 700]) {

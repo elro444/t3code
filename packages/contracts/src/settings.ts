@@ -155,6 +155,20 @@ export const GlassOpacity = Schema.Int.check(
 export type GlassOpacity = typeof GlassOpacity.Type;
 const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
 
+export const MIN_BACKGROUND_IMAGE_DIM = 20;
+export const MAX_BACKGROUND_IMAGE_DIM = 90;
+export const BackgroundImageDim = Schema.Int.check(
+  Schema.isBetween({
+    minimum: MIN_BACKGROUND_IMAGE_DIM,
+    maximum: MAX_BACKGROUND_IMAGE_DIM,
+  }),
+);
+export type BackgroundImageDim = typeof BackgroundImageDim.Type;
+const DEFAULT_BACKGROUND_IMAGE_DIM: BackgroundImageDim = 60;
+
+export const BackgroundImageFit = Schema.Literals(["cover", "contain", "tile"]);
+export type BackgroundImageFit = typeof BackgroundImageFit.Type;
+
 export const MIN_APPEARANCE_CONTRAST = 50;
 export const MAX_APPEARANCE_CONTRAST = 200;
 export const AppearanceContrast = Schema.Int.check(
@@ -502,6 +516,12 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   glassOpacity: GlassOpacity.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_GLASS_OPACITY)),
+  ),
+  backgroundImageDim: BackgroundImageDim.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BACKGROUND_IMAGE_DIM)),
+  ),
+  backgroundImageFit: BackgroundImageFit.pipe(
+    Schema.withDecodingDefault(Effect.succeed("cover" as const)),
   ),
   fontSizeInterface: InterfaceFontSize.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_INTERFACE_FONT_SIZE)),
@@ -2206,6 +2226,8 @@ export const ClientSettingsPatch = Schema.Struct({
   diffLayout: Schema.optionalKey(DiffLayout),
   environmentIdentificationMode: Schema.optionalKey(EnvironmentIdentificationMode),
   glassOpacity: Schema.optionalKey(GlassOpacity),
+  backgroundImageDim: Schema.optionalKey(BackgroundImageDim),
+  backgroundImageFit: Schema.optionalKey(BackgroundImageFit),
   onboardingCompletedAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
   fontSizeInterface: Schema.optionalKey(InterfaceFontSize),
   fontSizePrompt: Schema.optionalKey(PromptFontSize),
