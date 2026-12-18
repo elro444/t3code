@@ -69,13 +69,16 @@ it("an unsaved citation comment survives leaving the thread and coming back", as
     // AppRoot brings its own router.
     router: false,
   });
-  // Before the shell lists the next thread, its route remounts the view.
-  await vi.waitFor(() =>
-    expect(
-      appAtomRegistry.get(
-        environmentThreadShells.quietThreadShellAtom(scopeThreadRef(ENVIRONMENT_ID, empty.id)),
-      ),
-    ).not.toBeNull(),
+  // Before the shell lists the next thread, its route remounts the view. The shell loads over the
+  // fake socket after the app boots, which takes seconds while other test files share the CPU.
+  await vi.waitFor(
+    () =>
+      expect(
+        appAtomRegistry.get(
+          environmentThreadShells.quietThreadShellAtom(scopeThreadRef(ENVIRONMENT_ID, empty.id)),
+        ),
+      ).not.toBeNull(),
+    { timeout: 10_000 },
   );
   const comment = page.getByLabelText("Comment on selected text");
   await userEvent.click(page.getByRole("button", { name: "Add comment to citation" }));
