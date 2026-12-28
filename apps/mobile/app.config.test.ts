@@ -45,3 +45,7 @@ it.each([
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
 });
+
+it("never fetches upstream's over-the-air updates by default", async () => {
+  expect((await loadConfig("preview")).updates?.enabled).toBe(false);
+});

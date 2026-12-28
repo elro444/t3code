@@ -18,6 +18,7 @@ import { HttpClient } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { vi } from "vite-plus/test";
 
+import packageJson from "../../package.json" with { type: "json" };
 import * as ProcessRunner from "../processRunner.ts";
 import { serviceLauncherLockPath } from "../serviceLauncher.ts";
 import * as BootService from "./bootService.ts";
@@ -336,7 +337,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 ],
               })
             : input.args[0] === "--version"
-              ? `t3 v${/versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3"}\n`
+              ? `t3 v${input.command.includes(".staging-") ? packageJson.version : (/versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3")}\n`
               : input.command === SCHTASKS && input.args.includes("/XML")
                 ? control.task?.enabled === false
                   ? disabledServiceTask(control.task.xml)
@@ -456,6 +457,31 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
 });
 
 it.layer(NodeServices.layer)("boot service install", (it) => {
+  it.effect("installs the running release's own files instead of downloading them", () =>
+    Effect.gen(function* () {
+      const { makeService, fs, baseDir } = yield* makeHarness();
+      const path = yield* Path.Path;
+      const releaseDir = path.join(baseDir, "unpacked");
+      yield* fs.makeDirectory(path.join(releaseDir, "client"), { recursive: true });
+      yield* fs.writeFileString(path.join(releaseDir, "t3"), "patched");
+      yield* fs.writeFileString(path.join(releaseDir, "client", "index.html"), "fork");
+      const service = yield* makeService(
+        undefined,
+        packageJson.version,
+        baseDir,
+        false,
+        path.join(releaseDir, "t3"),
+      ).pipe(Effect.provideService(HostProcess.IsExecutable, true));
+      const paths = pinnedRuntimePaths(path, baseDir, packageJson.version, "linux");
+      yield* fs.remove(paths.versionDir, { recursive: true });
+
+      yield* service.install();
+
+      expect(yield* fs.readFileString(paths.entryPath)).toBe("patched");
+      expect(yield* fs.exists(path.join(paths.versionDir, "client", "index.html"))).toBe(true);
+    }),
+  );
+
   it.effect(
     "marks immediate and deferred service restarts without blocking on a marker error",
     () =>

@@ -110,6 +110,36 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+  it.effect("copies a local release without contacting the release host", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pinned-local-" });
+      const localRuntimeDir = path.join(baseDir, "unpacked");
+      yield* fs.makeDirectory(path.join(localRuntimeDir, "client"), { recursive: true });
+      yield* fs.writeFileString(path.join(localRuntimeDir, "t3"), "patched");
+      yield* fs.writeFileString(path.join(localRuntimeDir, "client", "index.html"), "fork");
+      const paths = yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version,
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        localRuntimeDir,
+        httpClient: HttpClient.make(() => Effect.die("must not download")),
+        runner: ProcessRunner.ProcessRunner.of({ run: () => Effect.die("must not extract") }),
+        validate: () => Effect.void,
+      });
+      assert.equal(yield* fs.readFileString(paths.entryPath), "patched");
+      assert.equal(
+        yield* fs.readFileString(path.join(paths.versionDir, "client", "index.html")),
+        "fork",
+      );
+      assert.equal(yield* fs.readFileString(paths.sentinelPath), `${version}\n`);
+    }),
+  );
+
   it.effect("cleans up an interrupted download without reporting verification or extraction", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -621,8 +651,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
           authorization: request.headers.authorization,
         });
         if (
-          request.url ===
-          "https://api.github.com/repos/pingdotgg/t3code/releases?per_page=100&page=1"
+          request.url === "https://api.github.com/repos/elro444/t3code/releases?per_page=100&page=1"
         ) {
           return Effect.succeed(
             HttpClientResponse.fromWeb(
@@ -634,11 +663,11 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
                   assets: [
                     {
                       name: "SHA256SUMS",
-                      url: "https://api.github.com/repos/pingdotgg/t3code/releases/assets/101",
+                      url: "https://api.github.com/repos/elro444/t3code/releases/assets/101",
                     },
                     {
                       name: previewArchive,
-                      url: "https://api.github.com/repos/pingdotgg/t3code/releases/assets/102",
+                      url: "https://api.github.com/repos/elro444/t3code/releases/assets/102",
                     },
                   ],
                 },
@@ -646,10 +675,10 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
             ),
           );
         }
-        if (request.url === "https://api.github.com/repos/pingdotgg/t3code/releases/assets/101") {
+        if (request.url === "https://api.github.com/repos/elro444/t3code/releases/assets/101") {
           return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(checksums)));
         }
-        if (request.url === "https://api.github.com/repos/pingdotgg/t3code/releases/assets/102") {
+        if (request.url === "https://api.github.com/repos/elro444/t3code/releases/assets/102") {
           return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(archiveBytes)));
         }
         return Effect.die(`unexpected url ${request.url}`);
@@ -671,17 +700,17 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
       assert.equal(paths.entryPath, path.join(paths.versionDir, "t3"));
       assert.deepEqual(requests, [
         {
-          url: "https://api.github.com/repos/pingdotgg/t3code/releases?per_page=100&page=1",
+          url: "https://api.github.com/repos/elro444/t3code/releases?per_page=100&page=1",
           accept: "application/vnd.github+json",
           authorization: "Bearer gh-secret",
         },
         {
-          url: "https://api.github.com/repos/pingdotgg/t3code/releases/assets/101",
+          url: "https://api.github.com/repos/elro444/t3code/releases/assets/101",
           accept: "application/octet-stream",
           authorization: "Bearer gh-secret",
         },
         {
-          url: "https://api.github.com/repos/pingdotgg/t3code/releases/assets/102",
+          url: "https://api.github.com/repos/elro444/t3code/releases/assets/102",
           accept: "application/octet-stream",
           authorization: "Bearer gh-secret",
         },

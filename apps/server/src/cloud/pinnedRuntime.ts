@@ -121,6 +121,8 @@ interface PinnedRuntimeInstallInput {
   readonly githubToken?: string | undefined;
   /** Reuse a cached runtime only while the release source still lists it, as a policy mirror does. */
   readonly requirePublishedRelease?: boolean;
+  /** An unpacked release of exactly `version` on this machine, copied instead of downloaded. */
+  readonly localRuntimeDir?: string | undefined;
   readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
 }
 
@@ -562,7 +564,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   );
   // Downloads are buffered in memory and can take hours; staging only once they finish keeps a
   // staging directory's age a sign of abandonment for prunes in other processes.
-  const archive = yield* downloadArchive(input);
+  const archive = input.localRuntimeDir === undefined ? yield* downloadArchive(input) : undefined;
   const stagingDir = yield* fs
     .makeTempDirectory({
       directory: versionsDir,
@@ -584,7 +586,18 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   };
 
   return yield* Effect.gen(function* () {
-    yield* installFromArchive(input, stagingDir, archive);
+    if (archive !== undefined) {
+      yield* installFromArchive(input, stagingDir, archive);
+    } else if (input.localRuntimeDir !== undefined) {
+      input.onProgress?.({ stage: "extract" });
+      yield* fs
+        .copy(input.localRuntimeDir, stagingDir, { overwrite: true })
+        .pipe(
+          Effect.mapError(
+            (cause) => new PinnedRuntimeInstallError({ step: "copying the running t3", cause }),
+          ),
+        );
+    }
 
     input.onProgress?.({ stage: "validate" });
     yield* input.validate(stagingPaths);
