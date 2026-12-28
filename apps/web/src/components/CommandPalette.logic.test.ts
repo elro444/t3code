@@ -3,7 +3,10 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
+  buildEnvironmentPathNames,
   buildProjectActionItems,
+  matchEnvironmentPathNames,
+  splitEnvironmentPathQuery,
   buildThreadActionItems,
   filterCommandPaletteGroups,
   reduceCommandPaletteUiState,
@@ -370,5 +373,42 @@ describe("command palette search return", () => {
     state = reduceCommandPaletteSearchState(state, { type: "back" });
     expect(state.query).toBe(">new thread");
     expect(state.views).toHaveLength(0);
+  });
+});
+
+describe("machine names before a project path", () => {
+  const windows = EnvironmentId.make("windows-id");
+  const wsl = EnvironmentId.make("wsl-id");
+  const names = buildEnvironmentPathNames([
+    { environmentId: wsl, label: "BobboMecho WSL (Ubuntu)" },
+    { environmentId: windows, label: "BobboMecho" },
+  ]);
+
+  it.each([
+    ["BobboMecho: ~/code", windows, "BobboMecho: ", "~/code"],
+    ["bobbomecho:~/code", windows, "bobbomecho:", "~/code"],
+    ["BobboMecho WSL (Ubuntu): /srv", wsl, "BobboMecho WSL (Ubuntu): ", "/srv"],
+    ["Elsewhere: ~/code", null, "", "Elsewhere: ~/code"],
+    ["~/code", null, "", "~/code"],
+  ])("splits %s", (query, environmentId, prefix, path) => {
+    expect(splitEnvironmentPathQuery(query, names)).toEqual({ environmentId, prefix, path });
+  });
+
+  it("offers a fully typed name before longer ones", () => {
+    const matches = (query: string) =>
+      matchEnvironmentPathNames(query, names).map((match) => match.environmentId);
+    expect(matches("bobbomecho")).toEqual([windows, wsl]);
+    expect(matches("BobboMecho:")).toEqual([windows]);
+    expect(matches("mecho")).toEqual([]);
+    expect(matches("")).toEqual([]);
+  });
+
+  it("never lets two machines share a name", () => {
+    const shared = buildEnvironmentPathNames([
+      { environmentId: windows, label: "Desk" },
+      { environmentId: wsl, label: "desk" },
+    ]);
+    expect(shared.map((entry) => entry.name)).toEqual(["Desk (windows-)", "desk (wsl-id)"]);
+    expect(splitEnvironmentPathQuery("desk: ~/code", shared).environmentId).toBeNull();
   });
 });
