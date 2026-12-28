@@ -2,6 +2,8 @@
 
 T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
 
+This fork updates only from its own GitHub releases, never from upstream T3 Code. Without a published fork release, **Update server** and `t3 update` fail and leave the server as it is. To update by hand, unpack a newer build on the host and run `t3 service install` from it.
+
 ## Update everything at once
 
 Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.

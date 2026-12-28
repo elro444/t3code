@@ -103,6 +103,36 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+  it.effect("copies a local release without contacting the release host", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pinned-local-" });
+      const localRuntimeDir = path.join(baseDir, "unpacked");
+      yield* fs.makeDirectory(path.join(localRuntimeDir, "client"), { recursive: true });
+      yield* fs.writeFileString(path.join(localRuntimeDir, "t3"), "patched");
+      yield* fs.writeFileString(path.join(localRuntimeDir, "client", "index.html"), "fork");
+      const paths = yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version,
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        localRuntimeDir,
+        httpClient: HttpClient.make(() => Effect.die("must not download")),
+        runner: ProcessRunner.ProcessRunner.of({ run: () => Effect.die("must not extract") }),
+        validate: () => Effect.void,
+      });
+      assert.equal(yield* fs.readFileString(paths.entryPath), "patched");
+      assert.equal(
+        yield* fs.readFileString(path.join(paths.versionDir, "client", "index.html")),
+        "fork",
+      );
+      assert.equal(yield* fs.readFileString(paths.sentinelPath), `${version}\n`);
+    }),
+  );
+
   it.effect.each([
     { name: "body fails after the host answered", first: "body fails", honorsRange: true },
     {

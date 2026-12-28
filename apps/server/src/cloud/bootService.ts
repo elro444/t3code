@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 
 import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 
+import packageJson from "../../package.json" with { type: "json" };
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
@@ -819,6 +820,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   readonly host?: BootServiceHost;
 }) {
   const hostExecPath = yield* HostProcess.ExecutablePath;
+  const isExecutable = yield* HostProcess.IsExecutable;
   const platform = yield* HostProcess.Platform;
   const arch = yield* HostProcess.Architecture;
   const uid = yield* HostProcess.UserId;
@@ -1343,8 +1345,19 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     }
 
+    // A bare copy of the executable has no web client beside it, so it cannot supply the runtime.
+    const executableDir = path.dirname(host.execPath);
+    const localRuntimeDir =
+      isExecutable &&
+      input.cliVersion === packageJson.version &&
+      (yield* fs
+        .exists(path.join(executableDir, "client", "index.html"))
+        .pipe(Effect.orElseSucceed(() => false)))
+        ? executableDir
+        : undefined;
     yield* ensurePinnedRuntimeInstalled({
       baseDir: input.baseDir,
+      localRuntimeDir,
       version: input.cliVersion,
       fs,
       path,
