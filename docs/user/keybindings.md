@@ -83,6 +83,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 ## Commands with special behavior
 
 - `thread.stop`: Interrupts the running turn (unbound by default).
+- `thread.rename` (`F2`): Edits the open thread's title in the chat header. With a sidebar row focused, `F2` renames that row's thread instead.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.

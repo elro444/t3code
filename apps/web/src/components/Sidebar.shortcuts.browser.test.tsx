@@ -15,7 +15,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
 
 // The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
@@ -43,6 +43,7 @@ vi.mock(import("~/state/server"), async (original) => {
     { key: "ctrl+q", command: "thread.previous", when: "!terminalFocus" },
     { key: "mod+b", command: "sidebar.toggle" },
     { key: "mod+alt+f", command: "sidebar.search", when: "!terminalFocus" },
+    { key: "f2", command: "thread.rename", when: "!terminalFocus" },
   ]);
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -124,4 +125,36 @@ it("opens a collapsed sidebar and focuses its thread search on the search shortc
   expect(sidebarState()).toBe("expanded");
   const input = search.element() as HTMLInputElement;
   expect([input.selectionStart, input.selectionEnd]).toEqual([0, "stale".length]);
+});
+
+it("renames the open thread from the composer, and a focused sidebar row's own thread", async () => {
+  const [first, second] = [threadWithHistory("thread-a", 1), threadWithHistory("thread-b", 1)];
+  using _environment = installFakeEnvironment([first, second]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${first.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const titleInput = page.getByRole("textbox", { name: "Thread title" });
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{F2}");
+  await expect.element(titleInput).toHaveFocus();
+  await expect.element(titleInput).toHaveValue(`Thread ${first.id}`);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(titleInput).not.toBeInTheDocument();
+
+  const row = document.querySelector<HTMLElement>(
+    `[data-thread-item$="${second.id}"] [role="button"]`,
+  );
+  await act(() => row!.focus());
+  await userEvent.keyboard("{F2}");
+  await expect.element(titleInput).toHaveFocus();
+  await expect.element(titleInput).toHaveValue(`Thread ${second.id}`);
+  expect(document.querySelector("[data-chat-header] input")).toBeNull();
 });
