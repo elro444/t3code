@@ -212,6 +212,7 @@ import {
   ADDON_ICON_CLASS,
   browseInputEndPaddingClass,
   buildBrowseGroups,
+  buildEnvironmentPathNames,
   buildRootGroups,
   buildLinkedThreadActionItems,
   buildCommandPaletteRows,
@@ -236,9 +237,12 @@ import {
   resolveAddProjectEntry,
   type AddProjectCloneFlow,
   type AddProjectEnvironmentOption,
+  type EnvironmentPathName,
   buildPaletteRemoteSourceReadiness,
   errorMessage,
   getEnvironmentBrowsePlatform,
+  matchEnvironmentPathNames,
+  splitEnvironmentPathQuery,
   remoteProjectInputPlaceholder,
   reduceCommandPaletteSearchState,
   type SearchOverlayMode,
@@ -290,6 +294,7 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Button } from "./ui/button";
+import { Kbd } from "./ui/kbd";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
@@ -803,8 +808,18 @@ function OpenCommandPaletteDialog(props: {
           : false;
       })
       .toSorted(compareAddProjectEnvironmentBaseOrder)[0] ?? null;
+  // "BobboMecho: ~/code" adds the folder on that machine. Other views already chose theirs.
+  const environmentPathNames =
+    workspaceFolder === null &&
+    (currentView === null || currentView.groups[0]?.value === NEW_THREAD_IN_GROUP)
+      ? buildEnvironmentPathNames(addProjectEnvironmentOptions)
+      : [];
+  const environmentPathQuery = splitEnvironmentPathQuery(query, environmentPathNames);
+  const pathQuery = environmentPathQuery.path;
+  const setPathQuery = (path: string) => setQuery(`${environmentPathQuery.prefix}${path}`);
   const browseEnvironmentId =
     workspaceFolder?.thread.environmentId ??
+    environmentPathQuery.environmentId ??
     addProjectEnvironmentId ??
     defaultAddProjectEnvironmentId;
   const canCreateProject = useEnvironmentScope(browseEnvironmentId, AuthOrchestrationOperateScope);
@@ -850,7 +865,7 @@ function OpenCommandPaletteDialog(props: {
       : "";
   const canBrowsePaths =
     browseEnvironmentId !== null && !isRemoteProjectRepositoryStep && newProjectFlow === null;
-  const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
+  const browsePath = getFilesystemBrowsePath(pathQuery, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
   const browseDirectoryPath = browsePath.directoryPath;
   const paletteMode = getCommandPaletteMode({ currentView, isBrowsing });
@@ -912,7 +927,7 @@ function OpenCommandPaletteDialog(props: {
   const getBrowseCwdForEnvironment = (environmentId: EnvironmentId | null): string | null =>
     environmentId && currentProjectEnvironmentId === environmentId ? currentProjectCwd : null;
   const relativePathNeedsActiveProject =
-    isExplicitRelativeProjectPath(query.trim()) && currentProjectCwdForBrowse === null;
+    isExplicitRelativeProjectPath(pathQuery.trim()) && currentProjectCwdForBrowse === null;
   const browseAccess = useFilesystemReadAccess(browseEnvironmentId, messages);
   const hasBrowseTarget =
     isBrowsing &&
@@ -1165,13 +1180,22 @@ function OpenCommandPaletteDialog(props: {
       cloneLookupGeneration.current += 1;
       setIsRemoteProjectLookingUp(false);
     }
-    const resolvedQuery = canBrowsePaths ? resolvePastedPath(query, nextQuery) : nextQuery;
+    const next = splitEnvironmentPathQuery(nextQuery, environmentPathNames);
+    const previousPath = next.environmentId === null ? query : pathQuery;
+    const resolvedPath = canBrowsePaths ? resolvePastedPath(previousPath, next.path) : next.path;
+    const resolvedQuery = `${next.prefix}${resolvedPath}`;
+    const nextPlatform =
+      next.environmentId === null
+        ? browseEnvironmentPlatform
+        : getEnvironmentBrowsePlatform(
+            environments.find((environment) => environment.environmentId === next.environmentId)
+              ?.serverConfig?.environment.platform.os,
+          );
     // A rewritten paste has no matching offsets, so its caret lands at the end.
     if (
       source instanceof HTMLInputElement &&
       resolvedQuery === nextQuery &&
-      (canBrowsePaths && isFilesystemBrowseQuery(resolvedQuery, browseEnvironmentPlatform)) !==
-        isBrowsing
+      (canBrowsePaths && isFilesystemBrowseQuery(resolvedPath, nextPlatform)) !== isBrowsing
     ) {
       remountSelectionRef.current = {
         value: resolvedQuery,
@@ -2706,7 +2730,7 @@ function OpenCommandPaletteDialog(props: {
       () => prefetchBrowsePath(getBrowseDirectoryPath(nextQuery)),
       () => {
         setHighlightedItemValue(null);
-        setQuery(nextQuery);
+        setPathQuery(nextQuery);
         setBrowseGeneration((generation) => generation + 1);
       },
     );
@@ -2723,22 +2747,22 @@ function OpenCommandPaletteDialog(props: {
       () => prefetchBrowsePath(parentPath),
       () => {
         setHighlightedItemValue(null);
-        setQuery(nextQuery);
+        setPathQuery(nextQuery);
         setBrowseGeneration((generation) => generation + 1);
       },
     );
   };
 
-  const resolvedAddProjectPath = hasTrailingPathSeparator(query)
-    ? (browseResult?.parentPath ?? query.trim())
-    : (exactBrowseEntry?.fullPath ?? query.trim());
+  const resolvedAddProjectPath = hasTrailingPathSeparator(pathQuery)
+    ? (browseResult?.parentPath ?? pathQuery.trim())
+    : (exactBrowseEntry?.fullPath ?? pathQuery.trim());
 
   const canBrowseUp = !relativePathNeedsActiveProject && browsePath.canBrowseUp;
 
   const browseGroups = buildBrowseGroups(
     {
       browseEntries: visibleBrowseEntries,
-      browseQuery: query,
+      browseQuery: pathQuery,
       canBrowseUp,
       upIcon: <CornerLeftUpIcon className={ITEM_ICON_CLASS} />,
       directoryIcon: <FolderIcon className={ITEM_ICON_CLASS} />,
@@ -2880,7 +2904,46 @@ function OpenCommandPaletteDialog(props: {
           },
         ];
 
+  const browseOnEnvironment = async ({ environmentId, name }: EnvironmentPathName) => {
+    const path = getAddProjectInitialQueryForEnvironment(environmentId);
+    await browseNavigation.run(
+      () =>
+        prefetchBrowsePath(
+          getBrowseDirectoryPath(path),
+          environmentId,
+          getBrowseCwdForEnvironment(environmentId),
+        ),
+      () => {
+        clearTypedHighlight();
+        setQuery(`${name}: ${path}`);
+      },
+    );
+  };
+  // With one machine a bare path already goes there.
+  const environmentPathItems =
+    environmentPathNames.length > 1 && !isBrowsing
+      ? matchEnvironmentPathNames(query, environmentPathNames).flatMap((target) => {
+          const option = addProjectEnvironmentOptions.find(
+            (candidate) => candidate.environmentId === target.environmentId,
+          );
+          if (!option) return [];
+          return {
+            ...buildEnvironmentItem(option, `environment-path:${option.environmentId}`, () => {}),
+            title: target.name,
+            titleTrailingContent: <Kbd className="ms-auto">Tab</Kbd>,
+            run: () => browseOnEnvironment(target),
+          };
+        })
+      : [];
+
   let displayedGroups: CommandPaletteView["groups"] = filteredGroups;
+  if (environmentPathItems.length > 0) {
+    displayedGroups = [
+      // After "name:" only that machine is meant, so Enter must not open a search result.
+      ...(environmentPathQuery.environmentId === null ? filteredGroups : []),
+      { value: "environment-paths", label: gt`Add project on`, items: environmentPathItems },
+    ];
+  }
   if (newProjectFlow !== null) {
     displayedGroups = [
       ...(newProjectMachineGroup ? [newProjectMachineGroup] : []),
@@ -2921,7 +2984,7 @@ function OpenCommandPaletteDialog(props: {
     isBrowsing &&
     !relativePathNeedsActiveProject &&
     canCreateProject &&
-    (workspaceFolder === null || (!workspaceFolderPending && query.trim().length > 0)) &&
+    (workspaceFolder === null || (!workspaceFolderPending && pathQuery.trim().length > 0)) &&
     (!isCloneDestinationStep || canCloneProject) &&
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase);
   const willCreateProjectPath =
@@ -2929,9 +2992,9 @@ function OpenCommandPaletteDialog(props: {
     canSubmitBrowsePath &&
     !isBrowsePending &&
     browseAccessError === null &&
-    query.trim().length > 0 &&
+    pathQuery.trim().length > 0 &&
     !hasHighlightedBrowseItem &&
-    (hasTrailingPathSeparator(query) ? !browseResult : exactBrowseEntry === null);
+    (hasTrailingPathSeparator(pathQuery) ? !browseResult : exactBrowseEntry === null);
   const useMetaForMod = isMacPlatform(navigator.platform);
   const submitModifierLabel = useMetaForMod ? "\u2318" : "Ctrl";
   const submitActionLabel =
@@ -2980,12 +3043,12 @@ function OpenCommandPaletteDialog(props: {
       return undefined;
     }
 
-    const trimmedQuery = query.trim();
+    const trimmedQuery = pathQuery.trim();
     if (trimmedQuery.length === 0) {
       return undefined;
     }
 
-    const initialPath = hasTrailingPathSeparator(query)
+    const initialPath = hasTrailingPathSeparator(pathQuery)
       ? (browseResult?.parentPath ?? trimmedQuery)
       : browseDirectoryPath || trimmedQuery;
 
@@ -3122,6 +3185,21 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
+    const environmentPathItem =
+      environmentPathItems.find((item) => item.value === highlightedItemValue) ??
+      environmentPathItems[0];
+    if (
+      event.key === "Tab" &&
+      environmentPathItem &&
+      !event.nativeEvent.isComposing &&
+      event.keyCode !== 229
+    ) {
+      (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
+      event.preventDefault();
+      executeItem(environmentPathItem);
+      return;
+    }
+
     if (event.key === "Tab" && isBrowsing && !relativePathNeedsActiveProject) {
       if (event.nativeEvent.isComposing || event.keyCode === 229) return;
       const claimTab = () => {
@@ -3145,7 +3223,7 @@ function OpenCommandPaletteDialog(props: {
       } else if (completion && !pinnedCloneDirectoryName) {
         claimTab();
         setHighlightedItemValue(null);
-        setQuery(`${browsePath.directoryPath}${completion.name}`);
+        setPathQuery(`${browsePath.directoryPath}${completion.name}`);
       } else if (isBrowsePending) {
         // Nothing to complete yet; keep Tab so a fast typist is not thrown out while entries load.
         claimTab();

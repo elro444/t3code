@@ -916,6 +916,58 @@ export interface AddProjectEnvironmentOption {
   readonly status: string;
 }
 
+export interface EnvironmentPathName {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+}
+
+/** Names that pick a machine in "name: ~/path". Shared labels get an id, so none is ambiguous. */
+export function buildEnvironmentPathNames(
+  options: ReadonlyArray<Pick<AddProjectEnvironmentOption, "environmentId" | "label">>,
+): EnvironmentPathName[] {
+  const labelCounts = new Map<string, number>();
+  for (const { label } of options) {
+    const key = label.toLowerCase();
+    labelCounts.set(key, (labelCounts.get(key) ?? 0) + 1);
+  }
+  return options.map(({ environmentId, label }) => ({
+    environmentId,
+    name:
+      (labelCounts.get(label.toLowerCase()) ?? 0) > 1
+        ? `${label} (${environmentId.slice(0, 8)})`
+        : label,
+  }));
+}
+
+/** Splits "BobboMecho: ~/code" into its machine, the typed prefix, and the path after it. */
+export function splitEnvironmentPathQuery(
+  query: string,
+  names: ReadonlyArray<EnvironmentPathName>,
+): { environmentId: EnvironmentId | null; prefix: string; path: string } {
+  const lowerQuery = query.toLowerCase();
+  const match = names.find(({ name }) => lowerQuery.startsWith(`${name.toLowerCase()}:`));
+  if (!match) return { environmentId: null, prefix: "", path: query };
+  const path = query.slice(match.name.length + 1).trimStart();
+  return {
+    environmentId: match.environmentId,
+    prefix: query.slice(0, query.length - path.length),
+    path,
+  };
+}
+
+/** Machines whose name the query starts to spell, a fully typed name first. */
+export function matchEnvironmentPathNames(
+  query: string,
+  names: ReadonlyArray<EnvironmentPathName>,
+): EnvironmentPathName[] {
+  const typed = query.trim().toLowerCase();
+  if (typed.length === 0) return [];
+  const isExact = ({ name }: EnvironmentPathName) => name.toLowerCase() === typed;
+  return names
+    .filter(({ name }) => `${name.toLowerCase()}:`.startsWith(typed))
+    .toSorted((left, right) => Number(isExact(right)) - Number(isExact(left)));
+}
+
 export type AddProjectCloneFlow =
   | {
       readonly step: "repository";

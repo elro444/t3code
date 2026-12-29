@@ -240,3 +240,41 @@ it.each([
     expect.objectContaining({ environmentId, projectId: opened?.input.projectId }),
   );
 });
+
+it.each([
+  { name: "Tab after part of its name", keys: "build{Tab}" },
+  { name: "its name and a path", keys: "build machine: /remote/" },
+])("adds a project on another machine from $name", async ({ keys }) => {
+  setup();
+  scopes.hasRemote = true;
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "new-thread-in" }));
+  const input = page.getByRole("combobox");
+  await expect.element(input).toHaveFocus();
+  await userEvent.keyboard(keys);
+  await expect.element(input).toHaveValue(expect.stringMatching(/^build machine: \/remote\/$/i));
+  await expect.element(page.getByText("app", { exact: true })).toBeVisible();
+  await userEvent.keyboard("ap{Tab}");
+  await expect
+    .element(input)
+    .toHaveValue(expect.stringMatching(/^build machine: \/remote\/app\/$/i));
+  await userEvent.keyboard("{Enter}");
+  await expect.element(input).not.toBeInTheDocument();
+  expect(scopes.addProject).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      environmentId: "remote",
+      input: expect.objectContaining({ workspaceRoot: "/remote/app" }),
+    }),
+  );
+});
+
+it("replaces only the path when a folder is pasted after a machine name", async () => {
+  setup();
+  scopes.hasRemote = true;
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "new-thread-in" }));
+  const input = page.getByRole("combobox");
+  await input.fill("Build machine: ~/");
+  await input.fill("Build machine: ~//remote/app");
+  await expect.element(input).toHaveValue("Build machine: /remote/app");
+});

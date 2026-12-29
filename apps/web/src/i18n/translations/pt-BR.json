@@ -17373,6 +17373,7 @@
   "1c49865d3474a6fc": "Thread: próxima",
   "f3d8f81de0f3f663": "Thread: concluir",
   "81af34b9e2bb4ed7": "Thread: fixar",
+  "2ca34c1c298d51df": "Thread: renomear",
   "8298dd9ebe225f36": "Thread: gerar título novamente",
   "e1fd2948276c18e3": "Thread: desfazer",
   "a3bcedcc70a86ee9": "Uso: custo",
@@ -23085,5 +23086,6 @@
   "d8187c16feabc39c": "Preencher (padrão)",
   "e4631c9b339bb0a9": "Imagem de fundo",
   "888855e503a7d847": "papel de parede gif animado imagem foto conversa",
-  "df98bfc4914ba63c": "Não foi possível remover o plano de fundo."
+  "df98bfc4914ba63c": "Não foi possível remover o plano de fundo.",
+  "b66ac15cd4723ad6": "Adicionar projeto em"
 }
